@@ -121,7 +121,7 @@ func (ds *graphDecodeState) decodeObject(obj int32) {
 		for j := 0; j < n; j++ {
 			pos += d.uvarint()
 			count := d.uvarint()
-			if pos+count > uint64(o.size/esz) || pos+count < pos {
+			if count == 0 || pos+count > uint64(o.size/esz) || pos+count < pos {
 				Failf("invalid chunk %d+%d of %d %v", pos, count, o.size/esz, ti.typ)
 			}
 			ds.decodeElems(ti, add(o.base, uintptr(pos)*esz), uintptr(count))

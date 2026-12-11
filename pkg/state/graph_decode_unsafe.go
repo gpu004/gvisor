@@ -169,6 +169,10 @@ func (ds *graphDecodeState) readTypes() {
 	n := d.count(1)
 	ds.types = slices.Grow(ds.types[:0], n)[:n]
 	ds.typeNames = slices.Grow(ds.typeNames[:0], n)[:n]
+	// Unregistered named types leave their entries unset below, so they must
+	// not hold entries from earlier uses of ds.
+	clear(ds.types)
+	clear(ds.typeNames)
 	elem := func() reflect.Type {
 		i := d.uvarint()
 		if i >= uint64(len(ds.types)) || ds.types[i] == nil {
