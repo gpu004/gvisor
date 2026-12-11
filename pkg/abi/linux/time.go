@@ -93,7 +93,8 @@ const (
 	TFD_TIMER_CANCEL_ON_SET = 1 << 1
 )
 
-// The safe number of seconds you can represent by int64.
+// maxSecInDuration is the number of seconds at and above which conversions to
+// nanoseconds saturate, like Linux's KTIME_SEC_MAX.
 const maxSecInDuration = math.MaxInt64 / int64(time.Second)
 
 // TimeT represents time_t in <time.h>. It represents time in seconds.
@@ -132,7 +133,7 @@ func (ts Timespec) ToNsec() int64 {
 
 // ToNsecCapped returns the safe nanosecond representation.
 func (ts Timespec) ToNsecCapped() int64 {
-	if ts.Sec > maxSecInDuration {
+	if ts.Sec >= maxSecInDuration {
 		return math.MaxInt64
 	}
 	return ts.ToNsec()
@@ -174,7 +175,7 @@ type Timeval struct {
 
 // ToNsecCapped returns the safe nanosecond representation.
 func (tv Timeval) ToNsecCapped() int64 {
-	if tv.Sec > maxSecInDuration {
+	if tv.Sec >= maxSecInDuration {
 		return math.MaxInt64
 	}
 	return int64(tv.Sec)*1e9 + int64(tv.Usec)*1e3
@@ -275,7 +276,7 @@ func (sxts StatxTimestamp) ToNsec() int64 {
 
 // ToNsecCapped returns the safe nanosecond representation.
 func (sxts StatxTimestamp) ToNsecCapped() int64 {
-	if sxts.Sec > maxSecInDuration {
+	if sxts.Sec >= maxSecInDuration {
 		return math.MaxInt64
 	}
 	return sxts.ToNsec()
