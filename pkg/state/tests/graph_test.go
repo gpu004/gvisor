@@ -116,7 +116,8 @@ func reachable[T any](root any, fn func(*T)) {
 
 // skipUnlessSliceWindows skips the test on the legacy wire engine, which
 // clears elements beyond a slice's length in the saved graph and cannot
-// express a slice that starts within another slice's array.
+// express a slice that starts within another slice's array, or within an
+// array field after its first element.
 func skipUnlessSliceWindows(t *testing.T) {
 	t.Helper()
 	if !state.GraphEngineEnabled() {
@@ -132,6 +133,9 @@ var graphConfigs = []graphOptions{
 	{nodes: 50, windows: true},
 	{nodes: 50, all: true},
 	{nodes: 200, all: true, windows: true},
+	{nodes: 10, interior: true},
+	{nodes: 50, all: true, interior: true},
+	{nodes: 200, all: true, windows: true, interior: true},
 }
 
 // TestRandomGraphs tests graph save/load.
@@ -143,8 +147,8 @@ func TestRandomGraphs(t *testing.T) {
 		}
 		for _, opts := range graphConfigs {
 			for seed := int64(0); seed < seeds; seed++ {
-				t.Run(fmt.Sprintf("nodes=%d,all=%v,windows=%v/seed=%d", opts.nodes, opts.all, opts.windows, seed), func(t *testing.T) {
-					if opts.windows {
+				t.Run(fmt.Sprintf("nodes=%d,all=%v,windows=%v,interior=%v/seed=%d", opts.nodes, opts.all, opts.windows, opts.interior, seed), func(t *testing.T) {
+					if opts.windows || opts.interior {
 						skipUnlessSliceWindows(t)
 					}
 					original := randomGraph(seed, opts)

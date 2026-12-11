@@ -75,31 +75,32 @@ func loadPayload(r *Reader, tag Uint) Object {
 		if count == 0 {
 			return &Array{} // Escapes: owned empty array header.
 		}
-		values := make([]Object, count) // Escapes: owned array elements.
+		values := make([]Object, 0, min(count, maxPrealloc)) // Escapes: owned array elements.
 		tag := loadUint(r)
-		for i := range values {
-			values[i] = loadPayload(r, tag)
+		for i := Uint(0); i < count; i++ {
+			values = append(values, loadPayload(r, tag)) // Escapes: owned array elements.
 		}
 		return &Array{Contents: values} // Escapes: owned array header.
 	case typeMultipleObjects:
-		values := make(multipleObjects, loadUint(r)) // Escapes: owned field header and elements.
-		for i := range values {
-			values[i] = Load(r)
+		count := loadCount(r)
+		values := make(multipleObjects, 0, min(count, maxPrealloc)) // Escapes: owned field header and elements.
+		for i := Uint(0); i < count; i++ {
+			values = append(values, Load(r)) // Escapes: owned field elements.
 		}
 		return &values
 	case typeMap:
-		count := loadUint(r)
+		count := loadCount(r)
 		value := &Map{} // Escapes: owned map header.
 		if count != 0 {
-			value.Keys = make([]Object, count)   // Escapes: owned keys; make checks the full-width size.
-			value.Values = make([]Object, count) // Escapes: owned values.
+			value.Keys = make([]Object, 1, min(count, maxPrealloc))   // Escapes: owned keys.
+			value.Values = make([]Object, 1, min(count, maxPrealloc)) // Escapes: owned values.
 			keyTag := loadUint(r)
 			value.Keys[0] = loadPayload(r, keyTag)
 			valueTag := loadUint(r)
 			value.Values[0] = loadPayload(r, valueTag)
-			for i := 1; i < len(value.Keys); i++ {
-				value.Keys[i] = loadPayload(r, keyTag)
-				value.Values[i] = loadPayload(r, valueTag)
+			for i := Uint(1); i < count; i++ {
+				value.Keys = append(value.Keys, loadPayload(r, keyTag))       // Escapes: owned keys.
+				value.Values = append(value.Values, loadPayload(r, valueTag)) // Escapes: owned values.
 			}
 		}
 		return value
@@ -111,9 +112,10 @@ func loadPayload(r *Reader, tag Uint) Object {
 		return &Interface{Type: typ, Value: Load(r)} // Escapes: owned interface payload.
 	case typeType:
 		typ := &Type{Name: string(loadString(r))} // Escapes: owned schema payload.
-		typ.Fields = make([]string, loadUint(r))  // Escapes: owned schema field headers.
-		for i := range typ.Fields {
-			typ.Fields[i] = string(loadString(r))
+		count := loadCount(r)
+		typ.Fields = make([]string, 0, min(count, maxPrealloc)) // Escapes: owned schema field headers.
+		for i := Uint(0); i < count; i++ {
+			typ.Fields = append(typ.Fields, string(loadString(r))) // Escapes: owned schema field headers.
 		}
 		return typ
 	default:
@@ -139,22 +141,30 @@ func loadComplex128(r *Reader) Complex128 {
 	return Complex128(complex(re, im))
 }
 
+// loadCount loads a number of elements, which must fit in an int.
+func loadCount(r *Reader) Uint {
+	count := loadUint(r)
+	if count > Uint(^uint(0)>>1) {
+		panic(fmt.Errorf("count %d overflows int", count)) // Escapes: error formatting.
+	}
+	return count
+}
+
 func loadReference(r *Reader) Ref {
 	ref := Ref{Root: loadUint(r)}
-	count := loadUint(r)
+	count := loadCount(r)
 	if count == 0 {
 		return ref
 	}
-	ref.Dots = make([]Dot, count) // Escapes: owned reference path; make checks the full-width count.
-	for i := range ref.Dots {
+	ref.Dots = make([]Dot, 0, min(count, maxPrealloc)) // Escapes: owned reference path.
+	for i := Uint(0); i < count; i++ {
 		dot := loadInt(r)
 		if dot >= 0 {
-			ref.Dots[i] = Index(dot) // Escapes: existing Index narrowing and interface boxing.
+			ref.Dots = append(ref.Dots, Index(dot)) // Escapes: existing Index narrowing and interface boxing.
 		} else {
-			data := make([]byte, -dot) // Escapes: independently owned field name.
-			readFull(r, data)
+			data := readBytes(r, Uint(-dot))                          // Escapes: independently owned field name.
 			name := FieldName(gohacks.StringFromImmutableBytes(data)) // Escapes: owned field-name interface.
-			ref.Dots[i] = &name
+			ref.Dots = append(ref.Dots, &name)                        // Escapes: owned reference path.
 		}
 	}
 	ref.Type = loadType(r)

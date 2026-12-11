@@ -30,6 +30,7 @@ import (
 	"fmt"
 	"io"
 	"math"
+	"slices"
 
 	"gvisor.dev/gvisor/pkg/gohacks"
 )
@@ -209,10 +210,26 @@ type String string
 
 // loadString loads an object of type String.
 func loadString(r *Reader) String {
-	l := loadUint(r)
-	p := make([]byte, l) // Escapes: decoded string storage.
-	readFull(r, p)
+	p := readBytes(r, loadUint(r)) // Escapes: decoded string storage.
 	return String(gohacks.StringFromImmutableBytes(p))
+}
+
+// maxPrealloc is the maximum number of bytes or elements allocated from a
+// count before the counted data has been read.
+const maxPrealloc = 1 << 16
+
+// readBytes reads n bytes. The buffer grows as data is read, so that a count
+// larger than the input does not allocate more than about twice the input.
+func readBytes(r *Reader, n Uint) []byte {
+	p := make([]byte, min(n, maxPrealloc)) // Escapes: decoded byte storage.
+	readFull(r, p)
+	for Uint(len(p)) < n {
+		l := len(p)
+		p = slices.Grow(p, int(min(n-Uint(l), Uint(l)))) // Escapes: decoded byte storage.
+		p = p[:l+int(min(n-Uint(l), Uint(cap(p)-l)))]
+		readFull(r, p[l:])
+	}
+	return p
 }
 
 // save implements Object.save.

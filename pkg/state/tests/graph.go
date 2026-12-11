@@ -126,6 +126,14 @@ type gNode struct {
 
 	later [2]*gNode
 
+	// Set with graphOptions.interior.
+	arrWindow []gInner
+	capPtr    *gInner
+	arrPtr    *[2]gInner
+	nodePtr   **gNode
+	strPtr    *string
+	windowAny any
+
 	saved     int64 `state:".(gSaved)"`
 	savedNode *gNode
 
@@ -178,6 +186,10 @@ type graphOptions struct {
 	nodes   int
 	all     bool
 	windows bool
+	// interior adds slices of array fields, pointers beyond the length of
+	// slices, pointers to arrays within slices, and pointers to pointer and
+	// string fields.
+	interior bool
 }
 
 // randomGraph builds a random object graph. It is deterministic for a given
@@ -363,6 +375,10 @@ func randomGraph(seed int64, opts graphOptions) *gRoot {
 			}
 		}
 
+		if opts.interior {
+			randomInterior(r, n, pickNonNil)
+		}
+
 		// Wait dependencies only go to later nodes.
 		if i+1 < len(nodes) && r.Intn(3) == 0 {
 			n.waitFor = nodes[i+1+r.Intn(len(nodes)-i-1)]
@@ -386,6 +402,54 @@ func randomGraph(seed int64, opts graphOptions) *gRoot {
 		root.all = nodes
 	}
 	return root
+}
+
+// randomInterior sets n's fields that refer to the interior of other nodes.
+func randomInterior(r *rand.Rand, n *gNode, pickNonNil func() *gNode) {
+	if t := pickNonNil(); r.Intn(2) == 0 {
+		lo := r.Intn(len(t.arr) + 1)
+		n.arrWindow = t.arr[lo:][:r.Intn(len(t.arr)-lo+1)]
+	}
+	if t := pickNonNil(); cap(t.vals) > len(t.vals) && r.Intn(2) == 0 {
+		n.capPtr = &t.vals[:cap(t.vals)][len(t.vals)+r.Intn(cap(t.vals)-len(t.vals))]
+	}
+	switch t := pickNonNil(); r.Intn(3) {
+	case 0:
+		n.arrPtr = &t.arr
+	case 1:
+		if len(t.vals) >= 2 {
+			i := r.Intn(len(t.vals) - 1)
+			n.arrPtr = (*[2]gInner)(t.vals[i : i+2])
+		}
+	}
+	switch t := pickNonNil(); r.Intn(4) {
+	case 0:
+		n.nodePtr = &t.next
+	case 1:
+		n.nodePtr = &t.later[r.Intn(len(t.later))]
+	case 2:
+		if len(t.nodes) > 0 {
+			n.nodePtr = &t.nodes[r.Intn(len(t.nodes))]
+		}
+	}
+	switch t := pickNonNil(); r.Intn(3) {
+	case 0:
+		n.strPtr = &t.name
+	case 1:
+		if len(t.strs) > 0 {
+			n.strPtr = &t.strs[r.Intn(len(t.strs))]
+		}
+	}
+	switch t := pickNonNil(); r.Intn(4) {
+	case 0:
+		n.windowAny = t.arr[:]
+	case 1:
+		if len(t.vals) > 0 {
+			n.windowAny = t.vals[r.Intn(len(t.vals)):]
+		}
+	case 2:
+		n.windowAny = &t.nodes
+	}
 }
 
 func randomNode(r *rand.Rand, i int) *gNode {

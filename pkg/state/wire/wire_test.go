@@ -378,3 +378,44 @@ func BenchmarkUintSave(b *testing.B) {
 		n.save(&w)
 	}
 }
+
+func TestLoadCountBeyondInput(t *testing.T) {
+	// Counts that fit in an int but exceed available memory must fail when
+	// the input ends, without allocating for the whole count first.
+	const count = Uint(1 << 40)
+	for _, test := range []struct {
+		name string
+		tag  Uint
+	}{
+		{"string", typeString},
+		{"array", typeArray},
+		{"map", typeMap},
+		{"fields", typeMultipleObjects},
+		{"path", typeRef},
+		{"schema", typeType},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var buf bytes.Buffer
+			writer := Writer{Writer: &buf}
+			test.tag.save(&writer)
+			switch test.tag {
+			case typeRef:
+				Uint(1).save(&writer)
+			case typeType:
+				name := String("schema")
+				name.save(&writer)
+			}
+			count.save(&writer)
+			if test.tag == typeArray || test.tag == typeMap {
+				typeUint.save(&writer)
+				Uint(1).save(&writer)
+			}
+			defer func() {
+				if got := recover(); got == nil {
+					t.Errorf("Load succeeded, want error")
+				}
+			}()
+			Load(&Reader{Reader: &buf})
+		})
+	}
+}

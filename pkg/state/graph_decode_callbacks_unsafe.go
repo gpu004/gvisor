@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"io"
 	"reflect"
+	"slices"
 	"unsafe"
 
 	"gvisor.dev/gvisor/pkg/gohacks"
@@ -124,7 +125,9 @@ func (ds *graphDecodeState) decodeObject(obj int32) {
 			if pos+count > uint64(o.size/esz) || pos+count < pos {
 				Failf("invalid chunk %d+%d of %d %v", pos, count, o.size/esz, ti.typ)
 			}
-			ds.decodeElems(ti, add(o.base, uintptr(pos)*esz), uintptr(count))
+			if count != 0 {
+				ds.decodeElems(ti, add(o.base, uintptr(pos)*esz), uintptr(count))
+			}
 			pos += count
 		}
 	case objKindMap:
@@ -411,6 +414,27 @@ func (gd *graphStructDecoder) afterLoadTo(l AfterLoader) {
 	}
 }
 
+// readStreamChunk is the initial allocation of readStream.
+const readStreamChunk = 64 << 20
+
+// readStream reads length bytes from r. The buffer grows as data is read, so
+// that a length larger than the input does not allocate more than about twice
+// the input.
+func readStream(r io.Reader, length uint64) ([]byte, error) {
+	data := make([]byte, 0, min(length, readStreamChunk))
+	for {
+		n := min(uint64(cap(data)), length)
+		if _, err := io.ReadFull(r, data[len(data):n]); err != nil {
+			return nil, err
+		}
+		data = data[:n]
+		if n == length {
+			return data, nil
+		}
+		data = slices.Grow(data, int(min(n, length-n)))
+	}
+}
+
 func loadGraph(ctx context.Context, r io.Reader, rootPtr any, length uint64, start int64) (Stats, error) {
 	ds := newGraphDecodeState(ctx)
 	defer ds.release()
@@ -419,12 +443,12 @@ func loadGraph(ctx context.Context, r io.Reader, rootPtr any, length uint64, sta
 	if length > maxStreamLength {
 		return Stats{graph: ds.stats}, fmt.Errorf("invalid object graph length %d", length)
 	}
-	data := make([]byte, length)
-	if _, err := io.ReadFull(r, data); err != nil {
+	data, err := readStream(r, length)
+	if err != nil {
 		return Stats{graph: ds.stats}, err
 	}
 	ds.in = decBuf{b: data}
-	err := safely(func() {
+	err = safely(func() {
 		e := efaceOf(&rootPtr)
 		if e.typ == nil {
 			Failf("Load requires a non-nil pointer, got %T", rootPtr)
