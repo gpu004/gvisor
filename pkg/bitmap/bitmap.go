@@ -40,7 +40,7 @@ type Bitmap struct {
 // New create a new empty Bitmap.
 func New(size uint32) Bitmap {
 	b := Bitmap{}
-	bSize := (size + 63) / 64
+	bSize := (uint64(size) + 63) / 64
 	b.bitBlock = make([]uint64, bSize)
 	return b
 }
@@ -57,11 +57,12 @@ func (b *Bitmap) Size() int {
 
 // Grow grows the bitmap by at least toGrow bits.
 func (b *Bitmap) Grow(toGrow uint32) error {
-	newbitBlockSize := uint32(len(b.bitBlock)) + ((toGrow + 63) / 64)
-	if newbitBlockSize > MaxBitEntryLimit/8 {
+	growBlocks := (uint64(toGrow) + 63) / 64
+	newbitBlockSize := uint64(len(b.bitBlock)) + growBlocks
+	if newbitBlockSize > uint64(MaxBitEntryLimit/8) {
 		return fmt.Errorf("requested bitmap size %d too large", newbitBlockSize*64)
 	}
-	bits := make([]uint64, (toGrow+63)/64)
+	bits := make([]uint64, growBlocks)
 	b.bitBlock = append(b.bitBlock, bits...)
 	return nil
 }
@@ -220,6 +221,9 @@ func (b *Bitmap) clearRange(begin, end uint32) {
 
 // ClearRange clear bits within range (begin and end) for the Bitmap. begin is inclusive and end is exclusive.
 func (b *Bitmap) ClearRange(begin, end uint32) {
+	if begin >= end {
+		return
+	}
 	blockRange := end/64 - begin/64
 	// When the number of cleared blocks is larger than half of the length of b.bitBlock,
 	// counting 1s for the entire bitmap has better performance.
@@ -227,15 +231,18 @@ func (b *Bitmap) ClearRange(begin, end uint32) {
 		b.clearRange(begin, end)
 		b.numOnes = uint32(b.countOnesForAllBlocks())
 	} else {
-		oldRangeOnes := b.countOnesForBlocks(begin, end)
+		oldRangeOnes := b.countOnesForBlocks(begin, end-1)
 		b.clearRange(begin, end)
-		newRangeOnes := b.countOnesForBlocks(begin, end)
+		newRangeOnes := b.countOnesForBlocks(begin, end-1)
 		b.numOnes += uint32(newRangeOnes - oldRangeOnes)
 	}
 }
 
 // FlipRange flip bits within range (begin and end) for the Bitmap. begin is inclusive and end is exclusive.
 func (b *Bitmap) FlipRange(begin, end uint32) {
+	if begin >= end {
+		return
+	}
 	blockRange := end/64 - begin/64
 	// When the number of flipped blocks is larger than half of the length of b.bitBlock,
 	// counting 1s for the entire bitmap has better performance.
@@ -243,9 +250,9 @@ func (b *Bitmap) FlipRange(begin, end uint32) {
 		b.flipRange(begin, end)
 		b.numOnes = uint32(b.countOnesForAllBlocks())
 	} else {
-		oldRangeOnes := b.countOnesForBlocks(begin, end)
+		oldRangeOnes := b.countOnesForBlocks(begin, end-1)
 		b.flipRange(begin, end)
-		newRangeOnes := b.countOnesForBlocks(begin, end)
+		newRangeOnes := b.countOnesForBlocks(begin, end-1)
 		b.numOnes += uint32(newRangeOnes - oldRangeOnes)
 	}
 }
