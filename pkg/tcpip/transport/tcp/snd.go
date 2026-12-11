@@ -992,8 +992,10 @@ func (s *sender) maybeSendSegment(seg *segment, limit int, end seqnum.Value) (se
 		// Instead of defining a new transmit timer, we attempt to split
 		// the segment right here if there are no pending segments. If
 		// there are pending segments, segment transmits are deferred to
-		// the retransmit timer handler.
-		if s.SndUna != s.SndNxt {
+		// the retransmit timer handler, which retransmits the oldest
+		// unacknowledged segment split to the window, like Linux's
+		// tcp_retransmit_skb().
+		if s.SndUna != s.SndNxt && seg.sequenceNumber != s.SndUna {
 			switch {
 			case available >= seg.payloadSize():
 				// OK to send, the whole segments fits in the

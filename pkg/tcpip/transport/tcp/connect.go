@@ -635,6 +635,12 @@ func (h *handshake) retransmitHandlerLocked() tcpip.Error {
 	// the connection with another ACK or data (as ACKs are never
 	// retransmitted on their own).
 	if h.active || !h.acked || h.deferAccept != 0 && e.stack.Clock().NowMonotonic().Sub(h.startTime) > h.deferAccept {
+		// Each transmission carries its own TSval so that the peer's TSecr
+		// measures the RTT of the copy that got through (RFC 7323 section
+		// 4.1).
+		if h.sendSYNOpts.TS {
+			h.sendSYNOpts.TSVal = e.tsValNow()
+		}
 		err := e.sendSynTCP(e.route, tcpFields{
 			id:        e.TransportEndpointInfo.ID,
 			ttl:       calculateTTL(e.route, e.ipv4TTL, e.ipv6HopLimit),
@@ -709,6 +715,11 @@ func (h *handshake) transitionToStateEstablishedLocked(s *segment) {
 	// and the remote is reachable as the only way we can complete a handshake
 	// is if our SYN reached the remote and their ACK reached us.
 	h.ep.route.ConfirmReachable()
+
+	// Like Linux's tcp_finish_connect() and tcp_create_openreq_child(),
+	// start the keepalive timer if SO_KEEPALIVE was set before the
+	// connection was established.
+	h.ep.resetKeepaliveTimer(true /* receivedData */)
 
 	// Tell waiters that the endpoint is connected and writable.
 	h.ep.waiterQueue.Notify(waiter.WritableEvents)
