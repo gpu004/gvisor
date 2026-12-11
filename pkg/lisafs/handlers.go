@@ -1721,9 +1721,12 @@ func FRemoveXattrHandler(c *Connection, comm Communicator, payloadLen uint32) (u
 	})
 }
 
-// checkSafeName validates the name and returns nil or returns an error.
+// checkSafeName validates the name and returns nil or returns an error. A
+// safe name is a single non-empty path component other than "." and "..",
+// with no NUL byte: host interfaces that take a C string, such as the path
+// in a sockaddr_un, would otherwise see only the part before the NUL.
 func checkSafeName(name string) error {
-	if name != "" && !strings.Contains(name, "/") && name != "." && name != ".." {
+	if name != "" && !strings.ContainsAny(name, "/\x00") && name != "." && name != ".." {
 		return nil
 	}
 	return unix.EINVAL
