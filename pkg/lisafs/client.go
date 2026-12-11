@@ -53,6 +53,12 @@ type Client struct {
 	// +checklocks:channelsMu
 	availableChannels []*channel
 
+	// closed is set by the watchdog when it starts shutting down channels.
+	// No channel is added to channels after closed is set.
+	//
+	// +checklocks:channelsMu
+	closed bool
+
 	// activeWg represents active channels.
 	activeWg sync.WaitGroup
 
@@ -124,6 +130,10 @@ func NewClient(sock *unet.Socket) (*Client, Inode, int, error) {
 func (c *Client) StartChannels() error {
 	maxChans := maxChannels()
 	c.channelsMu.Lock()
+	if c.closed {
+		c.channelsMu.Unlock()
+		return unix.EIO
+	}
 	c.channels = make([]*channel, 0, maxChans)
 	c.availableChannels = make([]*channel, 0, maxChans)
 	c.channelsMu.Unlock()
@@ -136,19 +146,13 @@ func (c *Client) StartChannels() error {
 		channelsWg.Add(1)
 		go func() {
 			defer channelsWg.Done()
-			ch, err := c.createChannel()
-			if err != nil {
+			if err := c.createChannel(); err != nil {
 				if err == unix.ENOMEM {
 					log.Debugf("channel creation failed because server hit max channels limit")
 				} else {
 					log.Warningf("PERF: channel creation failed: %v", err)
 				}
-				return
 			}
-			c.channelsMu.Lock()
-			c.channels = append(c.channels, ch)
-			c.availableChannels = append(c.availableChannels, ch)
-			c.channelsMu.Unlock()
 		}()
 	}
 	channelsWg.Wait()
@@ -223,6 +227,7 @@ func (c *Client) shutdownActiveChans() {
 
 	// Prevent channels from becoming available and serving new requests.
 	c.availableChannels = nil
+	c.closed = true
 }
 
 // Close shuts down the main socket and waits for the watchdog to clean up.
@@ -236,20 +241,23 @@ func (c *Client) Close() {
 	c.watchdogWg.Wait()
 }
 
+// createChannel creates a channel and, once it is connected, makes it
+// available.
+//
 // +checklocksexclude:c.channelsMu
 // +checklocksexclude:c.sockMu
-func (c *Client) createChannel() (*channel, error) {
+func (c *Client) createChannel() error {
 	var (
 		chanReq  ChannelReq
 		chanResp ChannelResp
 	)
 	var fds [2]int
 	if err := c.SndRcvMessage(Channel, uint32(chanReq.SizeBytes()), chanReq.MarshalBytes, chanResp.CheckedUnmarshal, fds[:], chanReq.String, chanResp.String); err != nil {
-		return nil, err
+		return err
 	}
 	if fds[0] < 0 || fds[1] < 0 {
 		closeFDs(fds[:])
-		return nil, fmt.Errorf("insufficient FDs provided in Channel response: %v", fds)
+		return fmt.Errorf("insufficient FDs provided in Channel response: %v", fds)
 	}
 
 	// Lets create the channel.
@@ -263,16 +271,33 @@ func (c *Client) createChannel() (*channel, error) {
 	ch := &channel{}
 	if err := ch.data.Init(flipcall.ClientSide, desc); err != nil {
 		closeFDs(fds[1:])
-		return nil, err
+		return err
 	}
 	ch.fdChan.Init(fds[1]) // fdChan now owns this FD.
 
+	// Track the channel as active while it connects, so that the watchdog
+	// shuts it down and waits for it if the server goes away.
+	c.channelsMu.Lock()
+	if c.closed {
+		c.channelsMu.Unlock()
+		ch.destroy()
+		return unix.EIO
+	}
+	c.channels = append(c.channels, ch)
+	c.activeWg.Add(1)
+	c.channelsMu.Unlock()
+
 	// Only a connected channel is usable.
 	if err := ch.data.Connect(); err != nil {
+		c.channelsMu.Lock()
+		c.channels = slices.DeleteFunc(c.channels, func(other *channel) bool { return other == ch })
+		c.channelsMu.Unlock()
 		ch.destroy()
-		return nil, err
+		c.activeWg.Done()
+		return err
 	}
-	return ch, nil
+	c.releaseChannel(ch)
+	return nil
 }
 
 // IsSupported returns true if this connection supports the passed message.
