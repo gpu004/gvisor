@@ -92,8 +92,11 @@ func RenameAt2(oldDirFD int, oldName string, newDirFD int, newName string, flags
 // getdents64(2) syscall. It calls the handleDirent callback for each dirent.
 func ParseDirents(buf []byte, handleDirent DirentHandler) {
 	for len(buf) > 0 {
-		// Interpret the buf populated by unix.Getdents as unix.Dirent.
-		dirent := *(*unix.Dirent)(unsafe.Pointer(&buf[0]))
+		// Interpret the buf populated by unix.Getdents as unix.Dirent. The
+		// last dirent in buf may be shorter than unix.Dirent, so copy at
+		// most len(buf) bytes.
+		var dirent unix.Dirent
+		copy(unsafe.Slice((*byte)(unsafe.Pointer(&dirent)), unsafe.Sizeof(dirent)), buf)
 
 		// Extract the name from buf, since len(unix.Dirent.Name) == 256 is
 		// incorrect in general. The name is null-terminated.
