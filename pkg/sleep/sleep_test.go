@@ -26,7 +26,7 @@ import (
 )
 
 // ZeroWakerNotAsserted tests that a zero-value waker is in non-asserted state.
-func ZeroWakerNotAsserted(t *testing.T) {
+func TestZeroWakerNotAsserted(t *testing.T) {
 	var w Waker
 	if w.IsAsserted() {
 		t.Fatalf("Zero waker is asserted")
@@ -39,7 +39,7 @@ func ZeroWakerNotAsserted(t *testing.T) {
 
 // AssertedWakerAfterAssert tests that a waker properly reports its state as
 // asserted once its Assert() method is called.
-func AssertedWakerAfterAssert(t *testing.T) {
+func TestAssertedWakerAfterAssert(t *testing.T) {
 	var w Waker
 	w.Assert()
 	if !w.IsAsserted() {
@@ -53,7 +53,7 @@ func AssertedWakerAfterAssert(t *testing.T) {
 
 // AssertedWakerAfterTwoAsserts tests that a waker properly reports its state as
 // asserted once its Assert() method is called twice.
-func AssertedWakerAfterTwoAsserts(t *testing.T) {
+func TestAssertedWakerAfterTwoAsserts(t *testing.T) {
 	var w Waker
 	w.Assert()
 	w.Assert()
@@ -68,7 +68,7 @@ func AssertedWakerAfterTwoAsserts(t *testing.T) {
 
 // NotAssertedWakerWithSleeper tests that a waker properly reports its state as
 // not asserted after a sleeper is associated with it.
-func NotAssertedWakerWithSleeper(t *testing.T) {
+func TestNotAssertedWakerWithSleeper(t *testing.T) {
 	var w Waker
 	var s Sleeper
 	s.AddWaker(&w)
@@ -84,7 +84,7 @@ func NotAssertedWakerWithSleeper(t *testing.T) {
 // NotAssertedWakerAfterWake tests that a waker properly reports its state as
 // not asserted after a previous assert is consumed by a sleeper. That is, tests
 // the "edge-triggered" behavior.
-func NotAssertedWakerAfterWake(t *testing.T) {
+func TestNotAssertedWakerAfterWake(t *testing.T) {
 	var w Waker
 	var s Sleeper
 	s.AddWaker(&w)
@@ -101,7 +101,7 @@ func NotAssertedWakerAfterWake(t *testing.T) {
 
 // AssertedWakerBeforeAdd tests that a waker causes a sleeper to not sleep if
 // it's already asserted before being added.
-func AssertedWakerBeforeAdd(t *testing.T) {
+func TestAssertedWakerBeforeAdd(t *testing.T) {
 	var w Waker
 	var s Sleeper
 	w.Assert()
@@ -114,7 +114,7 @@ func AssertedWakerBeforeAdd(t *testing.T) {
 
 // ClearedWaker tests that a waker properly reports its state as not asserted
 // after it is cleared.
-func ClearedWaker(t *testing.T) {
+func TestClearedWaker(t *testing.T) {
 	var w Waker
 	w.Assert()
 	w.Clear()
@@ -129,7 +129,7 @@ func ClearedWaker(t *testing.T) {
 
 // ClearedWakerWithSleeper tests that a waker properly reports its state as
 // not asserted when it is cleared while it has a sleeper associated with it.
-func ClearedWakerWithSleeper(t *testing.T) {
+func TestClearedWakerWithSleeper(t *testing.T) {
 	var w Waker
 	var s Sleeper
 	s.AddWaker(&w)
@@ -146,7 +146,7 @@ func ClearedWakerWithSleeper(t *testing.T) {
 // ClearedWakerAssertedWithSleeper tests that a waker properly reports its state
 // as not asserted when it is cleared while it has a sleeper associated with it
 // and has been asserted.
-func ClearedWakerAssertedWithSleeper(t *testing.T) {
+func TestClearedWakerAssertedWithSleeper(t *testing.T) {
 	var w Waker
 	var s Sleeper
 	s.AddWaker(&w)
