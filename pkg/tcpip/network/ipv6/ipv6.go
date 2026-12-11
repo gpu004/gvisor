@@ -1969,6 +1969,10 @@ func (e *endpoint) processIPv6HopByHopOptionsExtHdr(extHdr *header.IPv6HopByHopO
 func (e *endpoint) processFragmentExtHdr(extHdr *header.IPv6FragmentExtHdr, it *header.IPv6PayloadIterator, pkt **stack.PacketBuffer, h header.IPv6) error {
 	stats := e.stats.ip
 	fragmentFieldOffset := it.ParseOffset()
+	// The extension headers between the fixed header and the Fragment header
+	// form the unfragmentable part, which is counted in the Payload Length of
+	// the reassembled packet.
+	unfragmentableLen := int(it.HeaderOffset()) - header.IPv6FixedHeaderSize
 
 	// Don't consume the iterator if we have the first fragment because we
 	// will use it to validate that the first fragment holds the upper layer
@@ -2058,7 +2062,7 @@ func (e *endpoint) processFragmentExtHdr(extHdr *header.IPv6FragmentExtHdr, it *
 	//    Parameter Problem, Code 0, message should be sent to the source of
 	//    the fragment, pointing to the Fragment Offset field of the fragment
 	//    packet.
-	lengthAfterReassembly := int(start) + int(fragmentPayloadLen)
+	lengthAfterReassembly := unfragmentableLen + int(start) + int(fragmentPayloadLen)
 	if lengthAfterReassembly > header.IPv6MaximumPayloadSize {
 		stats.MalformedPacketsReceived.Increment()
 		stats.MalformedFragmentsReceived.Increment()

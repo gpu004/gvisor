@@ -19,6 +19,7 @@ package fragmentation
 import (
 	"errors"
 	"fmt"
+	"math"
 	"net/netip"
 	"time"
 
@@ -188,6 +189,10 @@ func (f *Fragmentation) Process(
 		return nil, 0, false, fmt.Errorf("first=%d is not a multiple of block size=%d: %w", first, f.blockSize, ErrInvalidArgs)
 	}
 
+	if more && last == math.MaxUint16 {
+		return nil, 0, false, fmt.Errorf("last=%d leaves no room for the fragments that should follow: %w", last, ErrInvalidArgs)
+	}
+
 	fragmentSize := last - first + 1
 	if more && fragmentSize%f.blockSize != 0 {
 		return nil, 0, false, fmt.Errorf("fragment size=%d bytes is not a multiple of block size=%d on non-final fragment: %w", fragmentSize, f.blockSize, ErrInvalidArgs)
@@ -228,7 +233,13 @@ func (f *Fragmentation) Process(
 		return nil, 0, false, fmt.Errorf("fragmentation processing error: %w", err)
 	}
 	f.mu.Lock()
-	f.memSize += memConsumed
+	// r may have been released (timed out or evicted) while it processed
+	// this fragment without f.mu. That release freed the fragment, so
+	// memConsumed is only accounted while r is still tracked.
+	if f.reassemblers[r.id] == r {
+		f.memSize += memConsumed
+		r.memSize += memConsumed
+	}
 	if done {
 		f.release(r, false /* timedOut */)
 	}
@@ -272,13 +283,13 @@ func (f *Fragmentation) release(r *reassembler, timedOut bool) {
 	}
 	// checkDoneOrMark waited for active processing under r.mu. Since it
 	// returned false, this call marked r done, so subsequent process calls
-	// return before accessing r.memSize, r.pkt, or r.holes. This call now
-	// owns those fields exclusively without r.mu. checklocks cannot model
-	// this ownership transfer.
+	// return before accessing r.pkt or r.holes. This call now owns those
+	// fields exclusively without r.mu. checklocks cannot model this
+	// ownership transfer.
 
 	delete(f.reassemblers, r.id)
 	f.rList.Remove(r)
-	f.memSize -= r.memSize // +checklocksignore
+	f.memSize -= r.memSize
 	if f.memSize < 0 {
 		log.Warningf("memory counter < 0 (%d), this is an accounting bug that requires investigation", f.memSize)
 		f.memSize = 0

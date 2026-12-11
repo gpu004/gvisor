@@ -43,8 +43,8 @@ type hole struct {
 
 // reassembler holds a packet's fragments until reassembly or release.
 //
-// Fragmentation.release claims exclusive ownership of memSize, holes, and
-// pkt by marking reassembly done under mu. Those cleanup accesses need
+// Fragmentation.release claims exclusive ownership of holes and pkt by
+// marking reassembly done under mu. Those cleanup accesses need
 // exceptions because checklocks cannot model the ownership transfer.
 //
 // +stateify savable
@@ -54,7 +54,9 @@ type reassembler struct {
 	// its mutex here.
 	reassemblerEntry
 	id FragmentID
-	// +checklocks:mu
+	// memSize is the memory of the fragments of r accounted in the owning
+	// Fragmentation's memSize. It is protected by the owning
+	// Fragmentation.mu, which checklocks cannot name here.
 	memSize int
 	// +checklocks:mu
 	proto uint8
@@ -165,7 +167,6 @@ func (r *reassembler) process(first, last uint16, more bool, proto uint8, pkt *s
 			currentHole.final = false
 		}
 		memConsumed = pkt.MemSize()
-		r.memSize += memConsumed
 		// Update the current hole to precisely match the incoming fragment.
 		r.holes[i] = hole{
 			first:  first,
