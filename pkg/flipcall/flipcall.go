@@ -143,7 +143,9 @@ func (ep *Endpoint) unmapPacket() {
 // Shutdown is the only Endpoint method that may be called concurrently with
 // other methods on the same Endpoint.
 func (ep *Endpoint) Shutdown() {
-	if ep.shutdown.Swap(1) != 0 {
+	old := ep.shutdown.Swap(1)
+	ep.trace(traceSDSwapFlag, old)
+	if old != 0 {
 		// ep.Shutdown() has previously been called.
 		return
 	}
@@ -204,6 +206,7 @@ const (
 //   - ep.Connect(), ep.RecvFirst(), ep.SendRecv(), and ep.SendLast() have never
 //     been called.
 func (ep *Endpoint) Connect() error {
+	ep.trace(traceOpConnect, 0)
 	err := ep.ctrlConnect()
 	if err == nil {
 		raceBecomeActive()
@@ -221,11 +224,13 @@ func (ep *Endpoint) Connect() error {
 //   - ep is a server Endpoint.
 //   - ep.SendRecv(), ep.RecvFirst(), and ep.SendLast() have never been called.
 func (ep *Endpoint) RecvFirst() (uint32, error) {
+	ep.trace(traceOpRecvFirst, 0)
 	if err := ep.ctrlWaitFirst(); err != nil {
 		return 0, err
 	}
 	raceBecomeActive()
 	recvDataLen := ep.dataLen().Load()
+	ep.trace(traceReadData, recvDataLen)
 	if recvDataLen > ep.dataCap {
 		return 0, fmt.Errorf("received packet with invalid datagram length %d (maximum %d)", recvDataLen, ep.dataCap)
 	}
@@ -264,18 +269,21 @@ func (ep *Endpoint) sendRecv(dataLen uint32, mayRetainP bool) (uint32, error) {
 	if dataLen > ep.dataCap {
 		panic(fmt.Sprintf("attempting to send packet with datagram length %d (maximum %d)", dataLen, ep.dataCap))
 	}
+	ep.trace(traceOpSendRecv, 0)
 	// This store can safely be non-atomic: Under correct operation we should
 	// be the only thread writing ep.dataLen(), and ep.ctrlRoundTrip() will
 	// synchronize with the receiver. We will not read from ep.dataLen() until
 	// after ep.ctrlRoundTrip(), so if the peer is mutating it concurrently then
 	// they can only shoot themselves in the foot.
 	ep.dataLen().RacyStore(dataLen)
+	ep.trace(traceWriteData, dataLen)
 	raceBecomeInactive()
 	if err := ep.ctrlRoundTrip(mayRetainP); err != nil {
 		return 0, err
 	}
 	raceBecomeActive()
 	recvDataLen := ep.dataLen().Load()
+	ep.trace(traceReadData, recvDataLen)
 	if recvDataLen > ep.dataCap {
 		return 0, fmt.Errorf("received packet with invalid datagram length %d (maximum %d)", recvDataLen, ep.dataCap)
 	}
@@ -295,7 +303,9 @@ func (ep *Endpoint) SendLast(dataLen uint32) error {
 	if dataLen > ep.dataCap {
 		panic(fmt.Sprintf("attempting to send packet with datagram length %d (maximum %d)", dataLen, ep.dataCap))
 	}
+	ep.trace(traceOpSendLast, 0)
 	ep.dataLen().RacyStore(dataLen)
+	ep.trace(traceWriteData, dataLen)
 	raceBecomeInactive()
 	if err := ep.ctrlWakeLast(); err != nil {
 		return err

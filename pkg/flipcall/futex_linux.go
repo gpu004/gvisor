@@ -27,9 +27,13 @@ import (
 
 func (ep *Endpoint) futexSetPeerActive() error {
 	if ep.connState().CompareAndSwap(ep.activeState, ep.inactiveState) {
+		ep.trace(traceCAS, 1)
 		return nil
 	}
-	switch cs := ep.connState().Load(); cs {
+	ep.trace(traceCAS, 0)
+	cs := ep.connState().Load()
+	ep.trace(traceCASFailLoad, cs)
+	switch cs {
 	case csShutdown:
 		return ShutdownError{}
 	default:
@@ -41,19 +45,26 @@ func (ep *Endpoint) futexWakePeer() error {
 	if err := ep.futexWakeConnState(1); err != nil {
 		return fmt.Errorf("failed to FUTEX_WAKE peer Endpoint: %v", err)
 	}
+	ep.trace(traceWake1, 0)
 	return nil
 }
 
 func (ep *Endpoint) futexWaitUntilActive() error {
 	for {
-		switch cs := ep.connState().Load(); cs {
+		cs := ep.connState().Load()
+		ep.trace(traceWaitLoad, cs)
+		switch cs {
 		case ep.activeState:
 			return nil
 		case ep.inactiveState:
-			if ep.isShutdownLocally() {
+			sd := ep.isShutdownLocally()
+			ep.trace(traceWaitChkSD, boolToUint32(sd))
+			if sd {
 				return ShutdownError{}
 			}
-			if err := ep.futexWaitConnState(ep.inactiveState); err != nil {
+			err := ep.futexWaitConnState(ep.inactiveState)
+			ep.trace(traceWaitSleep, 0)
+			if err != nil {
 				return fmt.Errorf("failed to FUTEX_WAIT for peer Endpoint: %v", err)
 			}
 			continue

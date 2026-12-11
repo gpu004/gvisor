@@ -55,6 +55,7 @@ func (ep *Endpoint) ctrlConnect() error {
 		return fmt.Errorf("error writing connection request: %v", err)
 	}
 	*ep.dataLen() = atomicbitops.FromUint32(w.Len())
+	ep.trace(traceWriteData, w.Len())
 
 	// Exchange control with the server.
 	if err := ep.futexSetPeerActive(); err != nil {
@@ -70,6 +71,7 @@ func (ep *Endpoint) ctrlConnect() error {
 	// Read the connection response.
 	var resp struct{}
 	respLen := ep.dataLen().Load()
+	ep.trace(traceReadData, respLen)
 	if respLen > ep.dataCap {
 		return fmt.Errorf("invalid connection response length %d (maximum %d)", respLen, ep.dataCap)
 	}
@@ -93,6 +95,7 @@ func (ep *Endpoint) ctrlWaitFirst() error {
 
 	// Read the connection request.
 	reqLen := ep.dataLen().Load()
+	ep.trace(traceReadData, reqLen)
 	if reqLen > ep.dataCap {
 		return fmt.Errorf("invalid connection request length %d (maximum %d)", reqLen, ep.dataCap)
 	}
@@ -107,6 +110,7 @@ func (ep *Endpoint) ctrlWaitFirst() error {
 		return fmt.Errorf("error writing connection response: %v", err)
 	}
 	*ep.dataLen() = atomicbitops.FromUint32(w.Len())
+	ep.trace(traceWriteData, w.Len())
 
 	// Return control to the client.
 	raceBecomeInactive()
@@ -147,11 +151,14 @@ func (ep *Endpoint) ctrlWakeLast() error {
 }
 
 func (ep *Endpoint) enterFutexWait() error {
-	switch eps := ep.ctrl.state.Add(epsBlocked); eps {
+	eps := ep.ctrl.state.Add(epsBlocked)
+	ep.trace(traceEnter, uint32(eps))
+	switch eps {
 	case epsBlocked:
 		return nil
 	case epsBlocked | epsShutdown:
 		ep.ctrl.state.Add(-epsBlocked)
+		ep.trace(traceEnterFail, 0)
 		return ShutdownError{}
 	default:
 		// Most likely due to ep.enterFutexWait() being called concurrently
@@ -161,7 +168,9 @@ func (ep *Endpoint) enterFutexWait() error {
 }
 
 func (ep *Endpoint) exitFutexWait() {
-	switch eps := ep.ctrl.state.Add(-epsBlocked); eps {
+	eps := ep.ctrl.state.Add(-epsBlocked)
+	ep.trace(traceExit, uint32(eps))
+	switch eps {
 	case 0:
 		return
 	case epsShutdown:
@@ -175,7 +184,9 @@ func (ep *Endpoint) exitFutexWait() {
 
 func (ep *Endpoint) ctrlShutdown() {
 	// Set epsShutdown to ensure that future calls to ep.enterFutexWait() fail.
-	if ep.ctrl.state.Add(epsShutdown)&epsBlocked != 0 {
+	eps := ep.ctrl.state.Add(epsShutdown)
+	ep.trace(traceSDAdd, uint32(eps))
+	if eps&epsBlocked != 0 {
 		// Wake the blocked thread. This must loop because it's possible that
 		// FUTEX_WAKE occurs after the waiter sets epsBlocked, but before it
 		// blocks in FUTEX_WAIT.
@@ -186,8 +197,11 @@ func (ep *Endpoint) ctrlShutdown() {
 				log.Warningf("failed to FUTEX_WAKE Endpoints: %v", err)
 				break
 			}
+			ep.trace(traceSDWakeAll, 0)
 			yieldThread()
-			if ep.ctrl.state.Load()&epsBlocked == 0 {
+			eps := ep.ctrl.state.Load()
+			ep.trace(traceSDLoadCtrl, uint32(eps))
+			if eps&epsBlocked == 0 {
 				break
 			}
 		}
@@ -199,11 +213,14 @@ func (ep *Endpoint) ctrlShutdown() {
 }
 
 func (ep *Endpoint) shutdownConn() {
-	switch cs := ep.connState().Swap(csShutdown); cs {
+	cs := ep.connState().Swap(csShutdown)
+	ep.trace(traceSCSwap, cs)
+	switch cs {
 	case ep.activeState:
 		if err := ep.futexWakeConnState(1); err != nil {
 			log.Warningf("failed to FUTEX_WAKE peer Endpoint for shutdown: %v", err)
 		}
+		ep.trace(traceSCWake1, 0)
 	case ep.inactiveState:
 		// The peer is currently active and will detect shutdown when it tries
 		// to update the connection state.
