@@ -1121,7 +1121,7 @@ TEST(LandlockV1Test, MoveMountResolvesTargetBeforeSource) {
   SKIP_IF(LandlockAbiVersion() < 1);
   SKIP_IF(!ASSERT_NO_ERRNO_AND_VALUE(HaveCapability(CAP_SYS_ADMIN)));
   MoveMount(-1, "", -1, "", 0);
-  SKIP_IF(errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && errno == ENOSYS);
 
   const TempPath root = ASSERT_NO_ERRNO_AND_VALUE(TempPath::CreateDir());
   const TempPath file =
@@ -1146,7 +1146,7 @@ TEST(LandlockV1Test, MoveMountWithMissingSourceReportsEnoentNotEperm) {
   SKIP_IF(LandlockAbiVersion() < 1);
   SKIP_IF(!ASSERT_NO_ERRNO_AND_VALUE(HaveCapability(CAP_SYS_ADMIN)));
   MoveMount(-1, "", -1, "", 0);
-  SKIP_IF(errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && errno == ENOSYS);
 
   const TempPath root = ASSERT_NO_ERRNO_AND_VALUE(TempPath::CreateDir());
   const TempPath dst_dir =
@@ -1481,7 +1481,8 @@ TEST(LandlockV1Test, MqOpenDeniedWhenDomainActive) {
   SKIP_IF(LandlockAbiVersion() < 1);
   const std::string name = "/landlock_mq_open_denied";
   mqd_t queue = mq_open(name.c_str(), O_RDWR | O_CREAT | O_EXCL, 0600, nullptr);
-  SKIP_IF(queue == static_cast<mqd_t>(-1) && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && queue == static_cast<mqd_t>(-1) &&
+          errno == ENOSYS);
   ASSERT_THAT(static_cast<int>(queue), SyscallSucceeds());
   ASSERT_THAT(mq_close(queue), SyscallSucceeds());
   auto cleanup =
@@ -1500,7 +1501,8 @@ TEST(LandlockV1Test, MqOpenAllowedWhenRightsUnhandled) {
   SKIP_IF(LandlockAbiVersion() < 1);
   const std::string name = "/landlock_mq_open_unhandled";
   mqd_t queue = mq_open(name.c_str(), O_RDWR | O_CREAT | O_EXCL, 0600, nullptr);
-  SKIP_IF(queue == static_cast<mqd_t>(-1) && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && queue == static_cast<mqd_t>(-1) &&
+          errno == ENOSYS);
   ASSERT_THAT(static_cast<int>(queue), SyscallSucceeds());
   ASSERT_THAT(mq_close(queue), SyscallSucceeds());
   auto cleanup =
@@ -1527,7 +1529,8 @@ TEST(LandlockV1Test, MqOpenAllowedByRuleOnMqueueMount) {
   const std::string mountpoint = dir.path();
   const std::string name = "/landlock_mq_open_allowed";
   mqd_t queue = mq_open(name.c_str(), O_RDWR | O_CREAT | O_EXCL, 0600, nullptr);
-  SKIP_IF(queue == static_cast<mqd_t>(-1) && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && queue == static_cast<mqd_t>(-1) &&
+          errno == ENOSYS);
   ASSERT_THAT(static_cast<int>(queue), SyscallSucceeds());
   ASSERT_THAT(mq_close(queue), SyscallSucceeds());
   auto cleanup =
@@ -1559,7 +1562,8 @@ TEST(LandlockV1Test, MqOpenExclusiveOfExistingQueueReportsEexistNotEacces) {
   SKIP_IF(LandlockAbiVersion() < 1);
   const std::string name = "/landlock_mq_open_exclusive";
   mqd_t queue = mq_open(name.c_str(), O_RDWR | O_CREAT | O_EXCL, 0600, nullptr);
-  SKIP_IF(queue == static_cast<mqd_t>(-1) && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && queue == static_cast<mqd_t>(-1) &&
+          errno == ENOSYS);
   ASSERT_THAT(static_cast<int>(queue), SyscallSucceeds());
   ASSERT_THAT(mq_close(queue), SyscallSucceeds());
   auto cleanup =
@@ -1579,7 +1583,8 @@ TEST(LandlockV1Test, MqOpenDescriptorCannotNameRule) {
   SKIP_IF(LandlockAbiVersion() < 1);
   const std::string name = "/landlock_mq_open_rule";
   mqd_t queue = mq_open(name.c_str(), O_RDWR | O_CREAT | O_EXCL, 0600, nullptr);
-  SKIP_IF(queue == static_cast<mqd_t>(-1) && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && queue == static_cast<mqd_t>(-1) &&
+          errno == ENOSYS);
   ASSERT_THAT(static_cast<int>(queue), SyscallSucceeds());
   auto cleanup = Cleanup([&] {
     EXPECT_THAT(mq_close(queue), SyscallSucceeds());

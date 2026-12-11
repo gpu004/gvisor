@@ -163,6 +163,8 @@ func testCmdWithExclTCs(testModule string, excludeTCs []string) *exec.Cmd {
 		// Run all un-excluded test cases in one command.
 		fmt.Sprintf("xargs ./python -m test.%s", testModule),
 	}
-	args := []string{"-c", strings.Join(shellPipeline, " | ")}
-	return exec.Command("sh", args...)
+	// pipefail keeps a failure to list the test cases from being hidden by the
+	// rest of the pipeline.
+	args := []string{"-o", "pipefail", "-c", strings.Join(shellPipeline, " | ")}
+	return exec.Command("bash", args...)
 }

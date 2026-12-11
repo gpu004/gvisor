@@ -160,7 +160,7 @@ func Run(customRunners map[string]lib.TestRunner) error {
 		iterations := 0
 		successes := 0
 		var firstFailure error
-		for iteration := 1; iteration <= *runsPerTest; iteration++ {
+		for iteration := 1; iteration <= numIterations; iteration++ {
 			// Make a copy of the command, as the same exec.Cmd object cannot be started multiple times.
 			cmdCopy := *cmd
 
@@ -196,7 +196,7 @@ func Run(customRunners map[string]lib.TestRunner) error {
 			}
 			testErr := cmdCopy.Run()
 			close(testDone)
-			if <-testTimedOutCh {
+			if *perTestTimeout != 0 && <-testTimedOutCh {
 				testErr = fmt.Errorf("test timed out after %v", *perTestTimeout)
 			}
 

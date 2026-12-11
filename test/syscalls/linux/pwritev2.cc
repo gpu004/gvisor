@@ -75,7 +75,8 @@ ssize_t pwritev2(unsigned long fd, const struct iovec* iov,
 
 // This test is the base case where we call pwritev (no offset, no flags).
 TEST(Writev2Test, BaseCall) {
-  SKIP_IF(pwritev2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && pwritev2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   const TempPath file = ASSERT_NO_ERRNO_AND_VALUE(TempPath::CreateFileWith(
       GetAbsoluteTestTmpdir(), "", TempPath::kDefaultFileMode));
@@ -103,7 +104,8 @@ TEST(Writev2Test, BaseCall) {
 
 // This test is where we call pwritev2 with a positive offset and no flags.
 TEST(Pwritev2Test, ValidPositiveOffset) {
-  SKIP_IF(pwritev2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && pwritev2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   std::string prefix(kBufSize, '0');
 
@@ -135,7 +137,8 @@ TEST(Pwritev2Test, ValidPositiveOffset) {
 // The write should use the file offset, so the test increments the file offset
 // prior to call pwritev2.
 TEST(Pwritev2Test, NegativeOneOffset) {
-  SKIP_IF(pwritev2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && pwritev2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   const std::string prefix = "00";
   const TempPath file = ASSERT_NO_ERRNO_AND_VALUE(TempPath::CreateFileWith(
@@ -170,7 +173,8 @@ TEST(Pwritev2Test, NegativeOneOffset) {
 // pwritev2 requires if the RWF_HIPRI flag is passed, the fd must be opened with
 // O_DIRECT. This test implements a correct call with the RWF_HIPRI flag.
 TEST(Pwritev2Test, CallWithRWF_HIPRI) {
-  SKIP_IF(pwritev2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && pwritev2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   const TempPath file = ASSERT_NO_ERRNO_AND_VALUE(TempPath::CreateFileWith(
       GetAbsoluteTestTmpdir(), "", TempPath::kDefaultFileMode));
@@ -196,7 +200,8 @@ TEST(Pwritev2Test, CallWithRWF_HIPRI) {
 
 // This test calls pwritev2 with a bad file descriptor.
 TEST(Writev2Test, BadFile) {
-  SKIP_IF(pwritev2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && pwritev2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
   ASSERT_THAT(pwritev2(/*fd=*/-1, /*iov=*/nullptr, /*iovcnt=*/0,
                        /*offset=*/0, /*flags=*/0),
               SyscallFailsWithErrno(EBADF));
@@ -204,7 +209,8 @@ TEST(Writev2Test, BadFile) {
 
 // This test calls pwrite2 with an invalid offset.
 TEST(Pwritev2Test, InvalidOffset) {
-  SKIP_IF(pwritev2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && pwritev2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   const TempPath file = ASSERT_NO_ERRNO_AND_VALUE(TempPath::CreateFileWith(
       GetAbsoluteTestTmpdir(), "", TempPath::kDefaultFileMode));
@@ -222,7 +228,8 @@ TEST(Pwritev2Test, InvalidOffset) {
 }
 
 TEST(Pwritev2Test, UnseekableFileValid) {
-  SKIP_IF(pwritev2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && pwritev2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   int pipe_fds[2];
 
@@ -252,7 +259,8 @@ TEST(Pwritev2Test, UnseekableFileValid) {
 // with an unseekable file is not allowed. A pipe is used for an unseekable
 // file.
 TEST(Pwritev2Test, UnseekableFileInvalid) {
-  SKIP_IF(pwritev2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && pwritev2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   int pipe_fds[2];
   char buf[16];
@@ -271,7 +279,8 @@ TEST(Pwritev2Test, UnseekableFileInvalid) {
 }
 
 TEST(Pwritev2Test, ReadOnlyFile) {
-  SKIP_IF(pwritev2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && pwritev2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   const TempPath file = ASSERT_NO_ERRNO_AND_VALUE(TempPath::CreateFileWith(
       GetAbsoluteTestTmpdir(), "", TempPath::kDefaultFileMode));
@@ -289,7 +298,8 @@ TEST(Pwritev2Test, ReadOnlyFile) {
 }
 
 TEST(Pwritev2Test, Pwritev2WithOpath) {
-  SKIP_IF(pwritev2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && pwritev2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   const TempPath file = ASSERT_NO_ERRNO_AND_VALUE(TempPath::CreateFile());
   const FileDescriptor fd =
@@ -306,7 +316,8 @@ TEST(Pwritev2Test, Pwritev2WithOpath) {
 
 // This test calls pwritev2 with an invalid flag.
 TEST(Pwritev2Test, InvalidFlag) {
-  SKIP_IF(pwritev2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && pwritev2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   const TempPath file = ASSERT_NO_ERRNO_AND_VALUE(TempPath::CreateFileWith(
       GetAbsoluteTestTmpdir(), "", TempPath::kDefaultFileMode));

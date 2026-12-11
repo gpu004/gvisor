@@ -109,3 +109,22 @@ func TestPrintCheckpointDir(t *testing.T) {
 		})
 	}
 }
+
+func TestIsWarningSave(t *testing.T) {
+	prev := *save
+	defer func() { *save = prev }()
+
+	const (
+		warning   = "W1211 12:00:00.000000       1 vfs.go:42] Unexpected error restoring mount: EINVAL"
+		saveNoise = "W1211 12:00:00.000000       1 container.go:1] Cannot signal container abc"
+	)
+	for _, s := range []bool{false, true} {
+		*save = s
+		if !isWarning(warning) {
+			t.Errorf("save=%t: isWarning(%q) = false, want true", s, warning)
+		}
+		if got, want := isWarning(saveNoise), !s; got != want {
+			t.Errorf("save=%t: isWarning(%q) = %t, want %t", s, saveNoise, got, want)
+		}
+	}
+}

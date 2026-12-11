@@ -32,6 +32,19 @@ echo "Mounting..."
 gcsfuse -implicit-dirs --log-severity TRACE --foreground "$BUCKET" "$MOUNT_DIR" &
 GCSFUSE_PID=$!
 
+cleanup() {
+  echo "Cleaning up..."
+  umount "$MOUNT_DIR" || true
+  kill "$GCSFUSE_PID" 2>/dev/null || true
+}
+trap cleanup EXIT
+
+FAILURES=0
+fail() {
+  echo "[FAIL] $*"
+  FAILURES=$((FAILURES + 1))
+}
+
 # Wait for mount to appear
 echo "Waiting for mount..."
 SUCCESS=0
@@ -63,14 +76,14 @@ echo "Testing mkdir..."
 if mkdir "$TEST_DIR"; then
   echo "[OK]   Mkdir"
 else
-  echo "[FAIL] Mkdir"
+  fail "Mkdir"
 fi
 
 echo "Testing readdir (ls)..."
 if ls "$MOUNT_DIR" | grep -q "testdir_"; then
   echo "[OK]   Readdir"
 else
-  echo "[FAIL] Readdir"
+  fail "Readdir"
 fi
 
 # 2. File Creation and Basic I/O: creat / open / write / read
@@ -79,7 +92,7 @@ CONTENT="gvisor compatibility test $(date)"
 if echo -n "$CONTENT" > "$TEST_FILE"; then
   echo "[OK]   Write"
 else
-  echo "[FAIL] Write"
+  fail "Write"
 fi
 
 echo "Testing read..."
@@ -87,7 +100,7 @@ READBACK=$(cat "$TEST_FILE")
 if [[ "$READBACK" == "$CONTENT" ]]; then
   echo "[OK]   Read"
 else
-  echo "[FAIL] Read (Mismatch: got '$READBACK', expected '$CONTENT')"
+  fail "Read (Mismatch: got '$READBACK', expected '$CONTENT')"
 fi
 
 # 3. File Attributes: stat / utimens / chmod / chown
@@ -97,28 +110,28 @@ EXPECTED_SIZE=${#CONTENT}
 if [[ "$FILE_SIZE" -eq "$EXPECTED_SIZE" ]]; then
   echo "[OK]   Stat (Size)"
 else
-  echo "[FAIL] Stat (Size mismatch: expected $EXPECTED_SIZE, got $FILE_SIZE)"
+  fail "Stat (Size mismatch: expected $EXPECTED_SIZE, got $FILE_SIZE)"
 fi
 
 echo "Testing utimens (touch)..."
 if touch "$TEST_FILE"; then
   echo "[OK]   Utimens (touch)"
 else
-  echo "[FAIL] Utimens (touch)"
+  fail "Utimens (touch)"
 fi
 
 echo "Testing chmod (ignored but should not error)..."
 if chmod 644 "$TEST_FILE"; then
   echo "[OK]   Chmod"
 else
-  echo "[FAIL] Chmod"
+  fail "Chmod"
 fi
 
 echo "Testing chown (ignored but should not error)..."
 if chown "$(id -u):$(id -g)" "$TEST_FILE"; then
   echo "[OK]   Chown"
 else
-  echo "[FAIL] Chown"
+  fail "Chown"
 fi
 
 # 4. File Modification: truncate / append
@@ -128,10 +141,10 @@ if truncate -s 10 "$TEST_FILE"; then
   if [[ "$TRUNCATED_SIZE" -eq 10 ]]; then
     echo "[OK]   Truncate"
   else
-    echo "[FAIL] Truncate (Size mismatch: expected 10, got $TRUNCATED_SIZE)"
+    fail "Truncate (Size mismatch: expected 10, got $TRUNCATED_SIZE)"
   fi
 else
-  echo "[FAIL] Truncate"
+  fail "Truncate"
 fi
 
 echo "Testing append..."
@@ -140,7 +153,7 @@ FINAL_SIZE=$(stat -c %s "$TEST_FILE")
 if [[ "$FINAL_SIZE" -gt 10 ]]; then
   echo "[OK]   Append"
 else
-  echo "[FAIL] Append"
+  fail "Append"
 fi
 
 # 5. Symbolic Links: symlink / readlink
@@ -150,11 +163,11 @@ if ln -s "$TEST_FILE" "$LINK_FILE"; then
   if [[ -L "$LINK_FILE" ]] && [[ "$(readlink "$LINK_FILE")" == "$TEST_FILE" ]]; then
     echo "[OK]   Symlink"
   else
-    echo "[FAIL] Symlink (Creation succeeded but check failed)"
+    fail "Symlink (Creation succeeded but check failed)"
   fi
   rm "$LINK_FILE"
 else
-  echo "[FAIL] Symlink"
+  fail "Symlink"
 fi
 
 # 6. Renaming: rename
@@ -164,11 +177,11 @@ if mv "$TEST_FILE" "$RENAMED_FILE"; then
   if [[ -f "$RENAMED_FILE" ]] && [[ ! -f "$TEST_FILE" ]]; then
     echo "[OK]   Rename (File)"
   else
-    echo "[FAIL] Rename (MV succeeded but file state incorrect)"
+    fail "Rename (MV succeeded but file state incorrect)"
   fi
   TEST_FILE=$RENAMED_FILE
 else
-  echo "[FAIL] Rename (File)"
+  fail "Rename (File)"
 fi
 
 echo "Testing rename (directory)..."
@@ -177,11 +190,11 @@ if mv "$TEST_DIR" "$RENAMED_DIR"; then
   if [[ -d "$RENAMED_DIR" ]] && [[ ! -d "$TEST_DIR" ]]; then
     echo "[OK]   Rename (Directory)"
   else
-    echo "[FAIL] Rename (MV succeeded but dir state incorrect)"
+    fail "Rename (MV succeeded but dir state incorrect)"
   fi
   TEST_DIR=$RENAMED_DIR
 else
-  echo "[FAIL] Rename (Directory)"
+  fail "Rename (Directory)"
 fi
 
 # 7. File System Info: statfs
@@ -189,7 +202,7 @@ echo "Testing statfs (df)..."
 if df "$MOUNT_DIR" > /dev/null; then
   echo "[OK]   Statfs"
 else
-  echo "[FAIL] Statfs"
+  fail "Statfs"
 fi
 
 # 8. Cleanup: unlink / rmdir
@@ -197,22 +210,20 @@ echo "Testing unlink (rm)..."
 if rm "$TEST_FILE"; then
   echo "[OK]   Unlink"
 else
-  echo "[FAIL] Unlink"
+  fail "Unlink"
 fi
 
 echo "Testing rmdir..."
 if rmdir "$TEST_DIR"; then
   echo "[OK]   Rmdir"
 else
-  echo "[FAIL] Rmdir"
+  fail "Rmdir"
 fi
 
 echo "--- TEST COMPLETE ---"
+if [[ "$FAILURES" -ne 0 ]]; then
+  echo "$FAILURES operation(s) failed."
+  exit 1
+fi
 
-cleanup() {
-  echo "Cleaning up..."
-  umount "$MOUNT_DIR" || true
-  kill "$GCSFUSE_PID" 2>/dev/null || true
-}
-trap cleanup EXIT
 sleep 2

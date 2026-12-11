@@ -1355,7 +1355,7 @@ TEST(ProcSelfMaps, AnonNamePrivateAnon) {
       MmapAnon(kPageSize, PROT_READ, MAP_PRIVATE | MAP_ANONYMOUS));
 
   int rv = prctl(PR_SET_VMA, PR_SET_VMA_ANON_NAME, m.addr(), m.len(), "test");
-  SKIP_IF(rv < 0 && errno == EINVAL);
+  SKIP_IF(!IsRunningOnGvisor() && rv < 0 && errno == EINVAL);
   ASSERT_THAT(rv, SyscallSucceeds());
   auto proc_self_maps =
       ASSERT_NO_ERRNO_AND_VALUE(GetContents("/proc/self/maps"));
@@ -1385,7 +1385,7 @@ TEST(ProcSelfMaps, AnonNameSharedAnon) {
       MmapAnon(kPageSize, PROT_READ, MAP_SHARED | MAP_ANONYMOUS));
 
   int rv = prctl(PR_SET_VMA, PR_SET_VMA_ANON_NAME, m.addr(), m.len(), "test");
-  SKIP_IF(rv < 0 && errno == EINVAL);
+  SKIP_IF(!IsRunningOnGvisor() && rv < 0 && errno == EINVAL);
   // Using PR_SET_VMA_ANON_NAME on shared anonymous mappings isn't permitted
   // until d09e8ca6cb93 ("mm: anonymous shared memory naming"), Linux 6.2+.
   SKIP_IF(rv < 0 && errno == EBADF);
@@ -1423,7 +1423,7 @@ TEST_P(ProcSelfMapsMmapFileTest, AnonNameFile) {
       Mmap(nullptr, kPageSize, PROT_READ, GetParam(), fd.get(), 0));
 
   int rv = prctl(PR_SET_VMA, PR_SET_VMA_ANON_NAME, m.addr(), m.len(), "test");
-  SKIP_IF(rv < 0 && errno == EINVAL);
+  SKIP_IF(!IsRunningOnGvisor() && rv < 0 && errno == EINVAL);
   ASSERT_THAT(rv, SyscallFailsWithErrno(EBADF));
   auto proc_self_maps =
       ASSERT_NO_ERRNO_AND_VALUE(GetContents("/proc/self/maps"));

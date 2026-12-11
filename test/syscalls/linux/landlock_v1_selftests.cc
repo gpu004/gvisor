@@ -64,7 +64,7 @@ void CreateFile(const std::string& path) {
 
 TEST(LandlockV1Test, AbiVersionIsSupported) {
   int version = LandlockAbiVersion();
-  SKIP_IF(version < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && version < 0 && errno == ENOSYS);
   ASSERT_GE(version, 1) << "unexpected Landlock ABI version";
 }
 
@@ -1227,7 +1227,7 @@ TEST(LandlockV1Test, MoveMountDeniedWhenDomainActive) {
   SKIP_IF(LandlockAbiVersion() < 1);
   SKIP_IF(!ASSERT_NO_ERRNO_AND_VALUE(HaveCapability(CAP_SYS_ADMIN)));
   MoveMount(-1, "", -1, "", 0);
-  SKIP_IF(errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && errno == ENOSYS);
 
   const TempPath root = ASSERT_NO_ERRNO_AND_VALUE(TempPath::CreateDir());
   const TempPath src_dir =

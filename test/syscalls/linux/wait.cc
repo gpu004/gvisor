@@ -482,7 +482,7 @@ TEST_P(WaitSpecificChildTest, SiblingChildrenWNOTHREAD) {
   // Skip the test if it isn't supported yet.
   if (Sysno() == SYS_waitid) {
     int ret = waitid(P_ALL, 0, nullptr, WEXITED | WNOHANG | __WNOTHREAD);
-    SKIP_IF(ret < 0 && errno == EINVAL);
+    SKIP_IF(!IsRunningOnGvisor() && ret < 0 && errno == EINVAL);
   }
 
   absl::Mutex mu;
@@ -591,7 +591,7 @@ TEST_P(WaitSpecificChildTest, CloneWCLONE) {
   // Skip the test if it isn't supported yet.
   if (Sysno() == SYS_waitid) {
     int ret = waitid(P_ALL, 0, nullptr, WEXITED | WNOHANG | __WCLONE);
-    SKIP_IF(ret < 0 && errno == EINVAL);
+    SKIP_IF(!IsRunningOnGvisor() && ret < 0 && errno == EINVAL);
   }
 
   uintptr_t stack;
@@ -614,7 +614,7 @@ TEST_P(WaitSpecificChildTest, ForkWCLONE) {
   // Skip the test if it isn't supported yet.
   if (Sysno() == SYS_waitid) {
     int ret = waitid(P_ALL, 0, nullptr, WEXITED | WNOHANG | __WCLONE);
-    SKIP_IF(ret < 0 && errno == EINVAL);
+    SKIP_IF(!IsRunningOnGvisor() && ret < 0 && errno == EINVAL);
   }
 
   pid_t child;
@@ -635,7 +635,7 @@ TEST_P(WaitSpecificChildTest, WALL) {
   // Skip the test if it isn't supported yet.
   if (Sysno() == SYS_waitid) {
     int ret = waitid(P_ALL, 0, nullptr, WEXITED | WNOHANG | __WALL);
-    SKIP_IF(ret < 0 && errno == EINVAL);
+    SKIP_IF(!IsRunningOnGvisor() && ret < 0 && errno == EINVAL);
   }
 
   pid_t child;

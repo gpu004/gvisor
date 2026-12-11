@@ -3511,7 +3511,7 @@ TEST(MountTest, UserNamespaceProcBindMountIsNotVisible) {
 TEST(MountTest, UserNamespaceProcFsmountRevealingLockedMount) {
   SKIP_IF(!ASSERT_NO_ERRNO_AND_VALUE(HaveCapability(CAP_SYS_ADMIN)));
   const int probe = syscall(SYS_fsopen, "proc", 0);
-  SKIP_IF(probe < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && probe < 0 && errno == ENOSYS);
   ASSERT_THAT(probe, SyscallSucceeds());
   ASSERT_THAT(close(probe), SyscallSucceeds());
 
@@ -3547,7 +3547,7 @@ TEST(MountTest, UserNamespaceProcMountIgnoresUnlockedMount) {
 TEST(MountTest, UserNamespaceProcFsmount) {
   SKIP_IF(!ASSERT_NO_ERRNO_AND_VALUE(HaveCapability(CAP_SYS_ADMIN)));
   const int probe = syscall(SYS_fsopen, "proc", 0);
-  SKIP_IF(probe < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && probe < 0 && errno == ENOSYS);
   ASSERT_THAT(probe, SyscallSucceeds());
   ASSERT_THAT(close(probe), SyscallSucceeds());
 
@@ -3565,7 +3565,7 @@ TEST(MountTest, UserNamespaceProcFsmount) {
 TEST(MountTest, UserNamespaceProcFsmountRetryReadOnly) {
   SKIP_IF(!ASSERT_NO_ERRNO_AND_VALUE(HaveCapability(CAP_SYS_ADMIN)));
   const int probe = syscall(SYS_fsopen, "proc", 0);
-  SKIP_IF(probe < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && probe < 0 && errno == ENOSYS);
   ASSERT_THAT(probe, SyscallSucceeds());
   ASSERT_THAT(close(probe), SyscallSucceeds());
 

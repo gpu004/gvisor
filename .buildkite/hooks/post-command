@@ -5,6 +5,13 @@ source .buildkite/hooks/libhook
 # Clear any downloaded credentials.
 rm -f repo.key
 
+# Automatic retries turn an intermittent failure into a passing step. Record
+# each step that passed only after a retry so that the failure stays visible.
+if [[ "${BUILDKITE_RETRY_COUNT:-0}" -gt 0 && "${BUILDKITE_COMMAND_EXIT_STATUS:-1}" -eq 0 ]]; then
+  echo " * ${BUILDKITE_LABEL} passed only on attempt $((BUILDKITE_RETRY_COUNT + 1))" | \
+    buildkite-agent annotate --style warning --context passed-on-retry --append
+fi
+
 # Upload all relevant test failures.
 make -s testlogs 2>/dev/null | grep // | sort | uniq | (
   declare log_count=0

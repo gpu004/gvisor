@@ -790,10 +790,18 @@ func runRunsc(tc *gtest.TestCase, spec *specs.Spec) error {
 				return err
 			}
 			scanner := bufio.NewScanner(f)
+			// Debug logs can contain very long lines, e.g. a spec with a
+			// long --gtest_filter.
+			scanner.Buffer(nil, 64<<20)
 			for scanner.Scan() {
 				if line := scanner.Text(); isWarning(line) {
 					warningsFound = append(warningsFound, strings.TrimSpace(line))
 				}
+			}
+			scanErr := scanner.Err()
+			f.Close()
+			if scanErr != nil {
+				return fmt.Errorf("reading %s: %w", file.Name(), scanErr)
 			}
 		}
 		if len(warningsFound) > 0 {
@@ -886,15 +894,12 @@ func isWarning(line string) bool {
 	// Performance-related warnings.
 	case performanceWarningRegexp.MatchString(line):
 
-	case *save:
-		// Ignore these warnings for S/R tests as we try to delete the sandbox
-		// after the sandbox has exited and before attempting to restore it.
-		if strings.Contains(line, "couldn't find container") ||
-			strings.Contains(line, "Container not found, creating new one, cid:") ||
-			strings.Contains(line, "Error sending signal") ||
-			strings.Contains(line, "Cannot signal container") {
-			break
-		}
+	// Ignore these warnings for S/R tests as we try to delete the sandbox
+	// after the sandbox has exited and before attempting to restore it.
+	case *save && (strings.Contains(line, "couldn't find container") ||
+		strings.Contains(line, "Container not found, creating new one, cid:") ||
+		strings.Contains(line, "Error sending signal") ||
+		strings.Contains(line, "Cannot signal container")):
 
 	default:
 		return true
@@ -1260,6 +1265,10 @@ func main() {
 	testCases, err := gtest.ParseTestCases(testBin, true)
 	if err != nil {
 		fatalf("ParseTestCases(%q) failed: %v", testBin, err)
+	}
+
+	if len(testCases) == 0 {
+		fatalf("%q lists no test cases", testBin)
 	}
 
 	// Get subset of tests corresponding to shard.

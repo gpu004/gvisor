@@ -71,7 +71,8 @@ ssize_t preadv2(unsigned long fd, const struct iovec* iov, unsigned long iovcnt,
 
 // This test is the base case where we call preadv (no offset, no flags).
 TEST(Preadv2Test, TestBaseCall) {
-  SKIP_IF(preadv2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && preadv2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   std::string content = SetContent();
 
@@ -95,7 +96,8 @@ TEST(Preadv2Test, TestBaseCall) {
 
 // This test is where we call preadv with an offset and no flags.
 TEST(Preadv2Test, TestValidPositiveOffset) {
-  SKIP_IF(preadv2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && preadv2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   std::string content = SetContent();
   const std::string prefix = "0";
@@ -123,7 +125,8 @@ TEST(Preadv2Test, TestValidPositiveOffset) {
 // read should use the file offset, so the test increments it by one prior to
 // calling preadv2.
 TEST(Preadv2Test, TestNegativeOneOffset) {
-  SKIP_IF(preadv2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && preadv2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   std::string content = SetContent();
   const std::string prefix = "231";
@@ -153,7 +156,8 @@ TEST(Preadv2Test, TestNegativeOneOffset) {
 // preadv2 requires if the RWF_HIPRI flag is passed, the fd must be opened with
 // O_DIRECT. This test implements a correct call with the RWF_HIPRI flag.
 TEST(Preadv2Test, TestCallWithRWF_HIPRI) {
-  SKIP_IF(preadv2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && preadv2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   std::string content = SetContent();
 
@@ -179,7 +183,8 @@ TEST(Preadv2Test, TestCallWithRWF_HIPRI) {
 }
 // This test calls preadv2 with an invalid flag.
 TEST(Preadv2Test, TestInvalidFlag) {
-  SKIP_IF(preadv2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && preadv2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   const TempPath file = ASSERT_NO_ERRNO_AND_VALUE(TempPath::CreateFileWith(
       GetAbsoluteTestTmpdir(), "", TempPath::kDefaultFileMode));
@@ -198,7 +203,8 @@ TEST(Preadv2Test, TestInvalidFlag) {
 
 // This test calls preadv2 with an invalid offset.
 TEST(Preadv2Test, TestInvalidOffset) {
-  SKIP_IF(preadv2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && preadv2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   const TempPath file = ASSERT_NO_ERRNO_AND_VALUE(TempPath::CreateFileWith(
       GetAbsoluteTestTmpdir(), "", TempPath::kDefaultFileMode));
@@ -216,7 +222,8 @@ TEST(Preadv2Test, TestInvalidOffset) {
 
 // This test calls preadv with a file set O_WRONLY.
 TEST(Preadv2Test, TestUnreadableFile) {
-  SKIP_IF(preadv2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && preadv2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   const TempPath file = ASSERT_NO_ERRNO_AND_VALUE(TempPath::CreateFileWith(
       GetAbsoluteTestTmpdir(), "", TempPath::kDefaultFileMode));
@@ -234,7 +241,8 @@ TEST(Preadv2Test, TestUnreadableFile) {
 
 // This test calls preadv2 with a file opened with O_PATH.
 TEST(Preadv2Test, Preadv2WithOpath) {
-  SKIP_IF(preadv2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && preadv2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   const TempPath file = ASSERT_NO_ERRNO_AND_VALUE(TempPath::CreateFile());
   const FileDescriptor fd =
@@ -252,7 +260,8 @@ TEST(Preadv2Test, Preadv2WithOpath) {
 // Calling preadv2 with a non-negative offset calls preadv.  Calling preadv with
 // an unseekable file is not allowed. A pipe is used for an unseekable file.
 TEST(Preadv2Test, TestUnseekableFileInvalid) {
-  SKIP_IF(preadv2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && preadv2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   int pipe_fds[2];
 
@@ -271,7 +280,8 @@ TEST(Preadv2Test, TestUnseekableFileInvalid) {
 }
 
 TEST(Preadv2Test, TestUnseekableFileValid) {
-  SKIP_IF(preadv2(-1, nullptr, 0, 0, 0) < 0 && errno == ENOSYS);
+  SKIP_IF(!IsRunningOnGvisor() && preadv2(-1, nullptr, 0, 0, 0) < 0 &&
+          errno == ENOSYS);
 
   int pipe_fds[2];
 
