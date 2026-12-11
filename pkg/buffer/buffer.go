@@ -559,6 +559,10 @@ func (b *Buffer) WriteFromReaderAndLimitedReader(r io.Reader, count int64, lr *i
 		if err != nil {
 			return done, err
 		}
+		if n < vsize {
+			// io.Copy stops early only when r returns io.EOF.
+			break
+		}
 	}
 	return done, nil
 }
