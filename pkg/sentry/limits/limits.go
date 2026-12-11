@@ -218,15 +218,15 @@ func (l *LimitSet) Set(t LimitType, v Limit, privileged bool) (Limit, error) {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 
+	if v.Cur > v.Max {
+		return Limit{}, unix.EINVAL
+	}
 	// If a limit is already set, make sure the new limit doesn't
 	// exceed the previous max limit.
 	if _, ok := l.data[t]; ok {
 		// Unprivileged users can only lower their hard limits.
 		if l.data[t].Max < v.Max && !privileged {
 			return Limit{}, unix.EPERM
-		}
-		if v.Cur > v.Max {
-			return Limit{}, unix.EINVAL
 		}
 	}
 	old := l.data[t]
