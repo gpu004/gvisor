@@ -256,6 +256,15 @@ func (m FileMode) IsSymlink() bool {
 // ModeFromOS returns a FileMode from an os.FileMode.
 func ModeFromOS(mode os.FileMode) FileMode {
 	m := FileMode(mode.Perm())
+	if mode&os.ModeSetuid != 0 {
+		m |= SetUID
+	}
+	if mode&os.ModeSetgid != 0 {
+		m |= SetGID
+	}
+	if mode&os.ModeSticky != 0 {
+		m |= Sticky
+	}
 	switch {
 	case mode.IsDir():
 		m |= ModeDirectory
@@ -277,8 +286,16 @@ func ModeFromOS(mode os.FileMode) FileMode {
 
 // OSMode converts a p9.FileMode to an os.FileMode.
 func (m FileMode) OSMode() os.FileMode {
-	var osMode os.FileMode
-	osMode |= os.FileMode(m.Permissions())
+	osMode := os.FileMode(m & AllPermissions)
+	if m&SetUID != 0 {
+		osMode |= os.ModeSetuid
+	}
+	if m&SetGID != 0 {
+		osMode |= os.ModeSetgid
+	}
+	if m&Sticky != 0 {
+		osMode |= os.ModeSticky
+	}
 	switch {
 	case m.IsDir():
 		osMode |= os.ModeDir
