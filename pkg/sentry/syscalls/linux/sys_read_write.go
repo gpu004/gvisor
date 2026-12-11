@@ -91,7 +91,7 @@ func read(t *kernel.Task, file *vfs.FileDescription, dst usermem.IOSequence, opt
 		return n, err
 	}
 
-	allowBlock, deadline, hasDeadline := blockPolicy(t, file)
+	allowBlock, deadline, hasDeadline := blockPolicy(t, file, false /* write */)
 	if !allowBlock {
 		return n, err
 	}
@@ -242,7 +242,7 @@ func pread(t *kernel.Task, file *vfs.FileDescription, dst usermem.IOSequence, of
 		return n, err
 	}
 
-	allowBlock, deadline, hasDeadline := blockPolicy(t, file)
+	allowBlock, deadline, hasDeadline := blockPolicy(t, file, false /* write */)
 	if !allowBlock {
 		return n, err
 	}
@@ -335,7 +335,7 @@ func write(t *kernel.Task, file *vfs.FileDescription, src usermem.IOSequence, op
 		return n, err
 	}
 
-	allowBlock, deadline, hasDeadline := blockPolicy(t, file)
+	allowBlock, deadline, hasDeadline := blockPolicy(t, file, true /* write */)
 	if !allowBlock {
 		return n, err
 	}
@@ -485,7 +485,7 @@ func pwrite(t *kernel.Task, file *vfs.FileDescription, src usermem.IOSequence, o
 		return n, err
 	}
 
-	allowBlock, deadline, hasDeadline := blockPolicy(t, file)
+	allowBlock, deadline, hasDeadline := blockPolicy(t, file, true /* write */)
 	if !allowBlock {
 		return n, err
 	}
@@ -521,13 +521,19 @@ func pwrite(t *kernel.Task, file *vfs.FileDescription, src usermem.IOSequence, o
 	return total, err
 }
 
-func blockPolicy(t *kernel.Task, file *vfs.FileDescription) (allowBlock bool, deadline ktime.Time, hasDeadline bool) {
+// blockPolicy returns whether an I/O operation on file may block and, if so,
+// its deadline. write selects between the socket send (SO_SNDTIMEO) and
+// receive (SO_RCVTIMEO) timeouts.
+func blockPolicy(t *kernel.Task, file *vfs.FileDescription, write bool) (allowBlock bool, deadline ktime.Time, hasDeadline bool) {
 	if file.StatusFlags()&linux.O_NONBLOCK != 0 {
 		return false, ktime.Time{}, false
 	}
 	// Sockets support read/write timeouts.
 	if s, ok := file.Impl().(socket.Socket); ok {
 		dl := s.RecvTimeout()
+		if write {
+			dl = s.SendTimeout()
+		}
 		if dl < 0 {
 			return false, ktime.Time{}, false
 		}
