@@ -66,7 +66,11 @@ func futexWaitAbsolute(t *kernel.Task, clockRealtime bool, ts linux.Timespec, fo
 		err = t.BlockWithDeadline(w.C, true, ktime.FromTimespec(ts))
 	}
 
-	t.Futex().WaitComplete(w, t)
+	if t.Futex().WaitComplete(w, t) {
+		// A wakeup consumes the waiter, so it succeeds even if the
+		// wait also timed out or was interrupted.
+		return 0, nil
+	}
 	return 0, linuxerr.ConvertIntr(err, linuxerr.ERESTARTSYS)
 }
 
@@ -88,8 +92,9 @@ func futexWaitDuration(t *kernel.Task, duration time.Duration, forever bool, add
 	}
 
 	remaining, err := t.BlockWithTimeout(w.C, !forever, duration)
-	t.Futex().WaitComplete(w, t)
-	if err == nil {
+	if t.Futex().WaitComplete(w, t) || err == nil {
+		// A wakeup consumes the waiter, so it succeeds even if the
+		// wait also timed out or was interrupted.
 		return 0, nil
 	}
 
@@ -134,7 +139,11 @@ func futexLockPI(t *kernel.Task, ts linux.Timespec, forever bool, addr hostarch.
 		err = t.BlockWithDeadlineFrom(w.C, t.Kernel().RealtimeClock(), true, ktime.FromTimespec(ts))
 	}
 
-	t.Futex().WaitComplete(w, t)
+	if t.Futex().WaitComplete(w, t) {
+		// UnlockPI made this task the owner before waking it, so the lock
+		// is held even if the wait also timed out or was interrupted.
+		return nil
+	}
 	return linuxerr.ConvertIntr(err, linuxerr.ERESTARTSYS)
 }
 

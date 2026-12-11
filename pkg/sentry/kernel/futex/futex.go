@@ -680,19 +680,24 @@ func (m *Manager) WaitPrepare(w *Waiter, t Target, addr hostarch.Addr, private b
 }
 
 // WaitComplete must be called when a Waiter previously added by WaitPrepare or
-// LockPI is no longer eligible to be woken.
+// LockPI is no longer eligible to be woken. It returns true if w was woken
+// before it was removed, even if the caller stopped waiting on w.C (e.g.
+// because it was interrupted or timed out). For a LockPI waiter, true means
+// that ownership of the futex was transferred to the waiter.
 //
 // The caller must not hold the waiter's current bucket mutex. Requeue can
 // change that bucket, so checklocks cannot express this dynamic exclusion.
-func (m *Manager) WaitComplete(w *Waiter, t Target) {
+func (m *Manager) WaitComplete(w *Waiter, t Target) bool {
+	woken := false
 	// Remove w from the bucket it's in.
 	for {
 		b := w.bucket.Load()
 
-		// If b is nil, the waiter isn't in any bucket anymore. This can't be
-		// racy because the waiter can't be concurrently re-queued in another
-		// bucket.
+		// If b is nil, the waiter isn't in any bucket anymore, because
+		// wakeWaiterLocked removed it. This can't be racy because the waiter
+		// can't be concurrently re-queued in another bucket.
 		if b == nil {
+			woken = true
 			break
 		}
 
@@ -717,6 +722,7 @@ func (m *Manager) WaitComplete(w *Waiter, t Target) {
 
 	// Release references held by the waiter.
 	w.key.release(t)
+	return woken
 }
 
 // LockPI attempts to lock the futex following the Priority-inheritance futex
