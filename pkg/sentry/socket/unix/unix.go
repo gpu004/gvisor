@@ -708,8 +708,11 @@ func (s *Socket) SendMsg(t *kernel.Task, src usermem.IOSequence, to []byte, flag
 		return int(n), syserr.FromError(err)
 	}
 
-	// Only send SCM Rights once (see net/unix/af_unix.c:unix_stream_sendmsg).
-	w.Control.Rights = nil
+	// Only send SCM Rights once (see net/unix/af_unix.c:unix_stream_sendmsg),
+	// with the first data that is queued.
+	if n > 0 {
+		w.Control.Rights = nil
+	}
 
 	// We'll have to block. Register for notification and keep trying to
 	// send all the data.
@@ -727,6 +730,9 @@ func (s *Socket) SendMsg(t *kernel.Task, src usermem.IOSequence, to []byte, flag
 			w.Notify()
 		}
 		total += n
+		if n > 0 {
+			w.Control.Rights = nil
+		}
 		if err != linuxerr.ErrWouldBlock {
 			break
 		}
