@@ -259,6 +259,10 @@ func (c *Client) createChannel() error {
 		closeFDs(fds[:])
 		return fmt.Errorf("insufficient FDs provided in Channel response: %v", fds)
 	}
+	if minLen := uint64(flipcall.PacketHeaderBytes) + uint64(chanHeaderLen) + uint64(c.maxMessageSize); chanResp.dataLength < minLen {
+		closeFDs(fds[:])
+		return fmt.Errorf("channel packet window too small: %d bytes, need at least %d", chanResp.dataLength, minLen)
+	}
 
 	// Lets create the channel.
 	defer closeFDs(fds[:1]) // The data FD is not needed after this.
